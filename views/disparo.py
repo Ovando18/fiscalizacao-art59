@@ -64,7 +64,7 @@ def _aba_smtp() -> None:
     for k in _CAMPOS_SMTP:
         if f"w_{k}" not in st.session_state:
             st.session_state[f"w_{k}"] = st.session_state[k]
-    st.markdown("#### Servidor SMTP do Zimbra")
+    st.markdown("#### Servidor SMTP")
     # Formulário: garante que todos os campos (inclusive a senha) sejam confirmados juntos.
     with st.form("form_smtp"):
         c1, c2 = st.columns([3, 1])
@@ -343,17 +343,19 @@ def _aba_fila(cfg: dict) -> None:
     cota = db.calcular_cota_hoje(cfg)
     janela_aberta = mailer.dentro_da_janela(cfg["janela_inicio"], cfg["janela_fim"])
     pendentes = db.fila_envio()
+    testes_hoje = db.enviados_no_dia(incluir_teste=True) - cota["enviados"]
     ui.linha_kpis([
         (cota["meta"], f"Meta de hoje (aquecimento · dia {cota['dia_aquecimento']})"),
-        (cota["enviados"], "Enviados hoje", "ok"),
+        (cota["enviados"], "Enviados hoje (oficiais)", "ok"),
+        (testes_hoje, "Testes enviados hoje (não contam na meta)", "neutro"),
         (cota["restantes"], "Restantes hoje", "aviso" if cota["restantes"] else "alerta"),
         (len(pendentes), "Aguardando envio (todos os lotes)", "neutro"),
         ("Aberta" if janela_aberta else "Fechada",
          f"Janela {cfg['janela_inicio']}–{cfg['janela_fim']} · agora {agora_local().strftime('%H:%M')}",
          "ok" if janela_aberta else "alerta"),
     ])
-    st.markdown(f"**Meta de hoje (aquecimento): {cota['meta']} | Enviados hoje: {cota['enviados']} | "
-                f"Restantes hoje: {cota['restantes']}**")
+    st.markdown(f"**Meta de hoje (aquecimento): {cota['meta']} | Enviados hoje (oficiais): {cota['enviados']} | "
+                f"Restantes hoje: {cota['restantes']}**" + (f" · 🧪 testes hoje: {testes_hoje}" if testes_hoje else ""))
     if not janela_aberta:
         prox = mailer.proxima_abertura(cfg["janela_inicio"], cfg["janela_fim"])
         st.warning(f"Fora da janela de expediente. Novos envios oficiais liberados em "
@@ -395,24 +397,28 @@ def _aba_fila(cfg: dict) -> None:
                          hide_index=True)
         else:
             st.caption("Fila vazia.")
-    with st.expander("📈 Histórico de envios oficiais (30 dias)"):
-        est = db.estatisticas_envio()
+    with st.expander("📈 Histórico de envios (30 dias)"):
+        com_testes = st.toggle("Incluir lotes de teste", value=False, key="hist_incluir_teste")
+        est = db.estatisticas_envio(incluir_teste=com_testes)
         if est:
             import pandas as pd
             df = pd.DataFrame(est)
-            df["resultado"] = df["sucesso"].map({True: "Sucesso", False: "Falha"})
+            df["resultado"] = df.apply(
+                lambda r: ("Teste – " if r["teste"] else "") + ("Sucesso" if r["sucesso"] else "Falha"), axis=1)
             tabela = df.pivot_table(index="data", columns="resultado", values="quantidade",
                                     aggfunc="sum").fillna(0)
-            cores = {"Falha": "#C62828", "Sucesso": "#0055A5"}
+            cores = {"Falha": "#C62828", "Sucesso": "#0055A5",
+                     "Teste – Falha": "#F4A6A6", "Teste – Sucesso": "#9DB8D9"}
             st.bar_chart(tabela, color=[cores[c] for c in tabela.columns])
         else:
-            st.caption("Sem envios oficiais registrados.")
+            st.caption("Sem envios registrados no período." if com_testes else
+                       "Sem envios oficiais registrados. Ligue “Incluir lotes de teste” para ver os testes.")
 
 
 def render() -> None:
     _init_estado()
     ui.cabecalho("Template e Motor de Disparo",
-                 "Envio via SMTP do Zimbra com aquecimento gradual, janela de expediente e intervalo randômico")
+                 "Envio via SMTP (Unodata) com aquecimento gradual, janela de expediente e intervalo randômico")
     cfg = db.obter_todas_config()
     aba_fila, aba_tpl, aba_regras, aba_smtp = st.tabs(
         ["🚀 Fila de Disparo", "📝 Template do E-mail", "🛡️ Regras Anti-Spam", "🔐 Servidor SMTP"])

@@ -614,12 +614,14 @@ def calcular_cota_hoje(cfg: dict | None = None) -> dict:
             "dia_aquecimento": dias + 1}
 
 
-def estatisticas_envio(dias: int = 30) -> list[dict]:
+def estatisticas_envio(dias: int = 30, incluir_teste: bool = False) -> list[dict]:
+    """Envios por dia e resultado. Com incluir_teste=True, separa oficiais e testes (campo `teste`)."""
     inicio = hoje_local() - timedelta(days=dias)
     with sessao() as s:
-        linhas = s.execute(
-            select(Envio.data_local, Envio.sucesso, func.count(Envio.id))
-            .where(Envio.data_local >= inicio, Envio.is_teste.is_(False))
-            .group_by(Envio.data_local, Envio.sucesso).order_by(Envio.data_local)
-        ).all()
-    return [{"data": d, "sucesso": ok, "quantidade": q} for d, ok, q in linhas]
+        q = (select(Envio.data_local, Envio.sucesso, Envio.is_teste, func.count(Envio.id))
+             .where(Envio.data_local >= inicio))
+        if not incluir_teste:
+            q = q.where(Envio.is_teste.is_(False))
+        linhas = s.execute(q.group_by(Envio.data_local, Envio.sucesso, Envio.is_teste)
+                           .order_by(Envio.data_local)).all()
+    return [{"data": d, "sucesso": ok, "teste": bool(t), "quantidade": n} for d, ok, t, n in linhas]
