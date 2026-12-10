@@ -65,12 +65,16 @@ Na página **Template e Disparo › 🔐 Servidor SMTP**, preencha os campos e u
 
 | Campo | Valor típico |
 |---|---|
-| Servidor | o host SMTP do Zimbra institucional (confirme com a TI) |
+| Servidor | `cloud16.unodata.com.br` (hospedagem Unodata; **não** use `mail.creams.org.br`, cujo certificado não confere) |
 | Porta | `587` (STARTTLS) ou `465` (SSL/TLS) |
 | Usuário | e-mail institucional completo |
 | Senha | senha da conta (fica só na sessão, a menos que você marque para salvar no `.env`) |
 
-Outra opção é copiar `.env.example` para `.env` e preencher os dados. O `.env` está no `.gitignore` e **nunca deve ser enviado ao GitHub**.
+Outra opção é copiar `.env.example` para `.env` e preencher os dados.
+
+**Diagnóstico:** se o envio falhar, rode `py diagnostico_smtp.py` na pasta do sistema. Ele testa DNS → portas → TLS/certificado → login → envio de teste, aponta a causa provável e salva o resultado em `diagnostico_smtp_resultado.txt` (sem a senha).
+
+**Rodar no PC (Windows):** clique duas vezes em `INICIAR.bat`. Na primeira vez ele cria a pasta `.venv` e instala as dependências. O `.env` está no `.gitignore` e **nunca deve ser enviado ao GitHub**.
 
 ### Sobre a assinatura do Gerente
 
@@ -128,7 +132,7 @@ Na primeira execução, o sistema faz duas coisas sozinho:
 2. Em *Advanced settings*, escolha **Python 3.12** e cole os Secrets conforme o modelo [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example).
 3. Depois do deploy:
    - confira na barra lateral se aparece **Banco: PostgreSQL** e **Evidências: Supabase Storage**;
-   - use **Template e Disparo › Servidor SMTP › Testar Conexão**. O Zimbra pode bloquear logins vindos de IPs fora do Brasil; nesse caso, peça liberação à TI.
+   - use **Template e Disparo › Servidor SMTP › Testar Conexão**. Se falhar, confira o host (`cloud16.unodata.com.br`) e rode `diagnostico_smtp.py`.
 4. Em *Settings › Sharing*, restrinja o acesso aos e-mails da equipe do DFI.
 
 > ⚠️ **Um operador por vez na fila de disparo.** A fila ainda não tem trava para vários usuários simultâneos: duas pessoas disparando ao mesmo tempo podem enviar e-mail duplicado para a mesma empresa.

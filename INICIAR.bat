@@ -1,0 +1,38 @@
+@echo off
+chcp 65001 >nul
+title Fiscalizacao Art. 59 - Crea-MS
+cd /d "%~dp0"
+
+where py >nul 2>nul
+if errorlevel 1 (
+    echo Python nao encontrado. Instale em https://www.python.org/downloads/
+    echo e marque a opcao "Add python.exe to PATH".
+    pause
+    exit /b 1
+)
+
+if not exist ".venv\Scripts\python.exe" (
+    echo Primeira execucao: criando ambiente e instalando dependencias...
+    py -m venv .venv || goto erro
+    ".venv\Scripts\python.exe" -m pip install --upgrade pip
+    ".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto erro
+)
+
+if not exist ".env" (
+    echo.
+    echo ATENCAO: arquivo .env nao encontrado.
+    echo Copie .env.example para .env e preencha SMTP e DATABASE_URL.
+    echo.
+)
+
+echo Abrindo o sistema no navegador... (feche esta janela para encerrar)
+".venv\Scripts\python.exe" -m streamlit run app.py --server.headless false
+pause
+exit /b 0
+
+:erro
+echo.
+echo Falha na instalacao. Verifique a internet/proxy e tente de novo.
+echo Se persistir, apague a pasta .venv e execute novamente.
+pause
+exit /b 1
