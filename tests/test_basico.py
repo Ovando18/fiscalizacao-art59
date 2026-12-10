@@ -73,3 +73,50 @@ def test_storage_local_e_url(tmp_path):
     assert db._normalizar_url(" postgresql+psycopg://u:p@h/d ").startswith("postgresql+psycopg2://")
     from sqlalchemy.engine import make_url
     assert make_url(db._normalizar_url("postgresql://u:p@h/d")).get_dialect().driver == "psycopg2"
+
+
+def test_osint_links_regiao_e_fantasia():
+    from services.osint_helper import gerar_links
+    links = gerar_links("ACME OBRAS LTDA", "11222333000181", municipio="Dourados", uf="MS",
+                        nome_fantasia="Acme Construções")
+    insta = links["1. Redes sociais e presença comercial"][0]["url"]
+    assert "Dourados" in insta and "ACME+CONSTRU" in insta
+    obras = links["2. Obras, serviços e documentos"][0]["url"]
+    assert "-site%3Acnpj.biz" in obras
+
+
+def test_pretriagem_com_apis_simuladas(monkeypatch):
+    from services import pretriagem
+
+    class R:
+        def __init__(self, dados): self.dados = dados
+        def raise_for_status(self): pass
+        def json(self): return self.dados
+
+    def falso_get(url, **kw):
+        if "brasilapi" in url:
+            return R({"razao_social": "ACME OBRAS LTDA", "nome_fantasia": "ACME", "municipio": "DOURADOS",
+                      "uf": "MS", "descricao_situacao_cadastral": "ATIVA", "cnae_fiscal": 4120400,
+                      "cnae_fiscal_descricao": "Construção de edifícios",
+                      "cnaes_secundarios": [{"codigo": 4321500, "descricao": "Instalação elétrica"}],
+                      "qsa": [{"nome_socio": "FULANO", "qualificacao_socio": "Sócio-Administrador"}]})
+        if "pncp" in url:
+            return R({"items": [{"data_assinatura": "2026-03-01T00:00:00", "orgao_nome": "PREFEITURA X",
+                                 "municipio_nome": "Dourados", "uf": "MS", "description": "Reforma de escola",
+                                 "valor_global": 150000.5, "item_url": "/contratos/123/2026/4"}]})
+        raise AssertionError(url)
+
+    monkeypatch.setattr(pretriagem.requests, "get", falso_get)
+    monkeypatch.delenv("TRANSPARENCIA_API_KEY", raising=False)
+    res = pretriagem.executar("11222333000181")
+    assert res["cadastro"]["municipio"] == "Dourados" and not res["erros"]
+    assert res["pncp"][0]["link"] == "https://pncp.gov.br/app/contratos/123/2026/4"
+    assert res["transparencia"] is None
+    texto = pretriagem.texto_para_registro(res)
+    assert "Reforma de escola" in texto and "R$ 150.000,50" in texto
+
+    db.init_db()
+    db.salvar_pretriagem("11222333000181", res)
+    assert db.obter_pretriagem("11222333000181")["cadastro"]["uf"] == "MS"
+    assert "11222333000181" in db.cnpjs_com_pretriagem()
+    assert not any(k.startswith("pretriagem:") for k in db.obter_todas_config())

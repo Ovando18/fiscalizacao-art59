@@ -59,7 +59,7 @@ Colunas reconhecidas (aceita variações de acento, caixa e espaços, como "Raz�
 
 > CNPJ alfanumérico: o validador aceita o formato numérico tradicional e o novo CNPJ alfanumérico da Receita Federal (emitido desde julho/2026).
 
-## Configuração do SMTP (Zimbra)
+## Configuração do SMTP
 
 Na página **Template e Disparo › 🔐 Servidor SMTP**, preencha os campos e use **Testar Conexão**:
 
@@ -141,6 +141,33 @@ Na primeira execução, o sistema faz duas coisas sozinho:
 
 Copie `.streamlit/secrets.toml.example` para `.streamlit/secrets.toml` (ou preencha o `.env`) e execute `streamlit run app.py`.
 
+## Servidor do DFI (notebook na rede interna)
+
+O envio de e-mails só funciona de dentro da rede do Crea-MS (a Unodata não aceita conexões do Streamlit Cloud). Por isso o sistema roda em **um notebook do DFI sempre ligado**, e a equipe acessa pelo navegador. Vantagens: a senha do `dfi@` fica em um só lugar, só uma fila dispara e-mails, e ninguém precisa instalar nada.
+
+**No notebook (uma vez):**
+1. Instale o Python (marque *Add python.exe to PATH*), copie a pasta do sistema para `C:\fiscalizacao-art59` e crie o `.env`.
+2. Energia: *Configurações › Sistema › Energia* → tela e suspensão em **Nunca** (na tomada); em *Opções de energia › O que acontece ao fechar a tampa* → **Nada**.
+3. Inicialização automática: tecle `Win + R`, digite `shell:startup` e crie ali um **atalho** para `SERVIDOR_DFI.bat`.
+4. Dê dois cliques em `SERVIDOR_DFI.bat`. A janela mostra o endereço (ex.: `http://10.100.x.x:8501`). Se o Windows perguntar sobre o firewall, permita em **redes privadas/de domínio** (pode exigir a TI).
+
+**Pedir à TI:**
+- IP fixo (ou reserva DHCP) para o notebook, para o endereço não mudar;
+- liberação da porta **8501** no firewall do notebook para a rede interna;
+- que as atualizações automáticas não reiniciem o notebook em horário de envio (12h–18h).
+
+**Atenção:** o sistema não tem login próprio; qualquer pessoa da rede interna que souber o endereço consegue abrir. Não exponha a porta 8501 para a internet. Os envios ficam registrados com o nome do operador informado na barra lateral.
+
+**Uso:** a fila de disparo roda no navegador de quem clicou em *Iniciar*; essa aba precisa ficar aberta durante o envio. Combine que **só uma pessoa** dispara por vez.
+
+## Pré-triagem automática (Investigação)
+
+Na página **Investigação (OSINT)**, empresas com prazo encerrado podem ser consultadas automaticamente em fontes oficiais: Receita Federal (via BrasilAPI, com reserva no CNPJ.ws), **PNCP** e, se houver `TRANSPARENCIA_API_KEY` no `.env`, **Portal da Transparência**. Pode ser feito por empresa ou em lote (com pausa entre consultas).
+
+- O resultado é **pré-triagem pendente de validação**: não altera status nem entra no dossiê. O agente confere e, se quiser, usa *Inserir resumo no registro de evidências* (o texto cita fonte e data).
+- Não há busca automática no Google nem em redes sociais. Os links manuais agora usam o nome fantasia, a cidade/UF da sede (quando a pré-triagem já foi feita) e excluem sites que só repetem dados do CNPJ.
+- Os resultados ficam na tabela de configurações (chaves `pretriagem:<cnpj>`), sem alteração na estrutura do banco.
+
 ## Estrutura
 
 ```
@@ -151,6 +178,7 @@ fiscalizacao-art59/
 ├── services/
 │   ├── mailer.py               # SMTP Zimbra, MIME, janela, jitter, logs
 │   ├── osint_helper.py         # links/dorks de investigação
+│   ├── pretriagem.py           # consulta automática a fontes oficiais (BrasilAPI, PNCP, CGU)
 │   ├── report_generator.py     # dossiê em PDF (fpdf2)
 │   ├── storage.py              # evidências: disco local ou Supabase Storage
 │   ├── config.py               # leitura de .env e Secrets do Streamlit

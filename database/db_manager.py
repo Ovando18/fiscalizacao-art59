@@ -268,7 +268,7 @@ def obter_config(chave: str) -> Any:
 def obter_todas_config() -> dict[str, Any]:
     cfg = dict(CONFIG_PADRAO)
     with sessao() as s:
-        for reg in s.scalars(select(Configuracao)):
+        for reg in s.scalars(select(Configuracao).where(~Configuracao.chave.startswith(_PREFIXO_PRETRIAGEM))):
             cfg[reg.chave] = json.loads(reg.valor)
     return cfg
 
@@ -281,6 +281,29 @@ def salvar_config(valores: dict[str, Any]) -> None:
                 s.add(Configuracao(chave=chave, valor=json.dumps(valor, ensure_ascii=False)))
             else:
                 reg.valor = json.dumps(valor, ensure_ascii=False)
+
+
+# --------------------------------------------------------------------------- #
+# Pré-triagem automática (guardada na tabela de configurações, sem alterar o banco)
+# --------------------------------------------------------------------------- #
+_PREFIXO_PRETRIAGEM = "pretriagem:"
+
+
+def obter_pretriagem(cnpj_limpo: str) -> dict | None:
+    with sessao() as s:
+        reg = s.get(Configuracao, _PREFIXO_PRETRIAGEM + cnpj_limpo)
+        return json.loads(reg.valor) if reg else None
+
+
+def salvar_pretriagem(cnpj_limpo: str, resultado: dict) -> None:
+    salvar_config({_PREFIXO_PRETRIAGEM + cnpj_limpo: resultado})
+
+
+def cnpjs_com_pretriagem() -> set[str]:
+    with sessao() as s:
+        chaves = s.scalars(select(Configuracao.chave).where(
+            Configuracao.chave.startswith(_PREFIXO_PRETRIAGEM)))
+        return {c[len(_PREFIXO_PRETRIAGEM):] for c in chaves}
 
 
 # --------------------------------------------------------------------------- #
