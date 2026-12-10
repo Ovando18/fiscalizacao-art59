@@ -30,3 +30,6 @@ env/
 Thumbs.db
 .vscode/
 .idea/
+
+# Saída do diagnóstico SMTP
+diagnostico_smtp_resultado.txt

@@ -68,7 +68,7 @@ def _aba_smtp() -> None:
     # Formulário: garante que todos os campos (inclusive a senha) sejam confirmados juntos.
     with st.form("form_smtp"):
         c1, c2 = st.columns([3, 1])
-        c1.text_input("Servidor SMTP", key="w_smtp_host", placeholder="ex.: mail.creams.org.br")
+        c1.text_input("Servidor SMTP", key="w_smtp_host", placeholder="ex.: cloud16.unodata.com.br")
         c2.selectbox("Porta", [587, 465], key="w_smtp_port",
                      format_func=lambda p: f"{p} – {'STARTTLS' if p == 587 else 'SSL/TLS'}")
         c1, c2 = st.columns(2)
