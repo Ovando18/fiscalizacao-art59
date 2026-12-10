@@ -12,8 +12,14 @@ if errorlevel 1 (
 )
 
 if not exist ".venv\Scripts\python.exe" (
-    echo Primeira execucao: criando ambiente e instalando dependencias...
+    echo Primeira execucao: criando ambiente...
     py -m venv .venv || goto erro
+)
+
+rem Instala/completa as dependencias se faltar algum pacote (ex.: instalacao interrompida)
+".venv\Scripts\python.exe" -c "import streamlit, pandas, sqlalchemy, dotenv, psycopg2, fpdf, openpyxl, requests" >nul 2>nul
+if errorlevel 1 (
+    echo Instalando dependencias, aguarde alguns minutos... NAO feche esta janela.
     ".venv\Scripts\python.exe" -m pip install --upgrade pip
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto erro
 )
