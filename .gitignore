@@ -33,3 +33,4 @@ Thumbs.db
 
 # Saída do diagnóstico SMTP
 diagnostico_smtp_resultado.txt
+netlify-envio/node_modules/

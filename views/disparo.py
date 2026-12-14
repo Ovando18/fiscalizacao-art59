@@ -41,6 +41,10 @@ def _init_estado() -> None:
 
 def _smtp_cfg() -> mailer.SMTPConfig | None:
     s = st.session_state
+    if mailer.relay_configurado():   # envio pelo Netlify: o app não precisa da senha do SMTP
+        return mailer.SMTPConfig(host="serviço de envio (Netlify)", port=0,
+                                 usuario=(s.smtp_user or "dfi@creams.org.br").strip(), senha="",
+                                 remetente_nome=s.smtp_nome.strip())
     if not (s.smtp_host and s.smtp_user and s.smtp_pass):
         return None
     return mailer.SMTPConfig(host=s.smtp_host.strip(), port=int(s.smtp_port), usuario=s.smtp_user.strip(),
@@ -59,6 +63,10 @@ _CAMPOS_SMTP = ["smtp_host", "smtp_port", "smtp_user", "smtp_pass", "smtp_nome"]
 
 
 def _aba_smtp() -> None:
+    if mailer.relay_configurado():
+        st.info("**Envio pelo serviço do Netlify ativo** (ENVIO_URL/ENVIO_TOKEN configurados): os e-mails "
+                "saem pelo SMTP do dfi@ a partir do Netlify, e a senha fica só lá. Os campos abaixo não "
+                "são usados; **Testar Conexão** testa o serviço.", icon="📮")
     # O Streamlit descarta o estado de widgets ao trocar de página; por isso os valores
     # ficam em chaves próprias (smtp_*) e os widgets usam chaves espelho (w_smtp_*).
     for k in _CAMPOS_SMTP:

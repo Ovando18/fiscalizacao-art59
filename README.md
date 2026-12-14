@@ -141,6 +141,21 @@ Na primeira execução, o sistema faz duas coisas sozinho:
 
 Copie `.streamlit/secrets.toml.example` para `.streamlit/secrets.toml` (ou preencha o `.env`) e execute `streamlit run app.py`.
 
+## Envio pelo Netlify (sem senha do SMTP no app)
+
+O servidor de e-mail (Unodata) não aceita conexões do Streamlit Cloud, mas aceita do Netlify. A pasta `netlify-envio/` tem uma função que recebe a mensagem pronta do app e entrega pelo SMTP do `dfi@`. A senha do SMTP fica só no Netlify.
+
+**No app (Secrets do Streamlit Cloud ou `.env`):**
+```
+ENVIO_URL = "https://dfi-envio-creams.netlify.app/api/enviar"
+ENVIO_TOKEN = "(o mesmo valor configurado no Netlify)"
+```
+Com essas duas variáveis, o app passa a enviar pelo Netlify (a aba Servidor SMTP mostra o aviso e o *Testar Conexão* testa o serviço). Sem elas, volta ao SMTP direto.
+
+**No Netlify (projeto `dfi-envio-creams`), variáveis com escopo Functions:** `SMTP_HOST=cloud16.unodata.com.br`, `SMTP_PORT=587`, `SMTP_USER=dfi@creams.org.br`, `SMTP_PASSWORD` (secreta), `ENVIO_TOKEN` (secreta, 32+ caracteres) e, opcional, `LIMITE_DIARIO` (padrão 300). O projeto é publicado a partir desta pasta (*Base directory* = `netlify-envio`) e **não pode ter a proteção de login de equipe** ativa, senão o app não alcança a função; o acesso é controlado pelo token.
+
+Proteções da função: token obrigatório, remetente fixo (`dfi@`), um destinatário por chamada, limite diário e 30 chamadas por minuto. Limite de tamanho: ~4 MB por e-mail (com anexo).
+
 ## Servidor do DFI (notebook na rede interna)
 
 O envio de e-mails só funciona de dentro da rede do Crea-MS (a Unodata não aceita conexões do Streamlit Cloud). Por isso o sistema roda em **um notebook do DFI sempre ligado**, e a equipe acessa pelo navegador. Vantagens: a senha do `dfi@` fica em um só lugar, só uma fila dispara e-mails, e ninguém precisa instalar nada.

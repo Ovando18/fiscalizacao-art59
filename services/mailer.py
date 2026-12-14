@@ -17,6 +17,8 @@ import logging
 import mimetypes
 import random
 import re
+import base64
+import os
 import smtplib
 import ssl
 import uuid
@@ -90,7 +92,43 @@ def _conectar(cfg: SMTPConfig) -> smtplib.SMTP:
     return servidor
 
 
+# --------------------------------------------------------------------------- #
+# Envio pelo serviço do Netlify (quando ENVIO_URL e ENVIO_TOKEN estão configurados)
+# --------------------------------------------------------------------------- #
+LIMITE_RELAY_BYTES = 4_000_000   # a função do Netlify aceita ~6 MB por chamada (base64 incluso)
+
+
+def relay_configurado() -> bool:
+    return bool(os.getenv("ENVIO_URL", "").strip() and os.getenv("ENVIO_TOKEN", "").strip())
+
+
+def _relay(metodo: str, corpo: dict | None = None) -> dict:
+    import requests
+    url = os.getenv("ENVIO_URL", "").strip()
+    cab = {"Authorization": f"Bearer {os.getenv('ENVIO_TOKEN', '').strip()}"}
+    if metodo == "GET":
+        r = requests.get(url, headers=cab, timeout=40)
+    else:
+        r = requests.post(url, headers=cab, json=corpo, timeout=70)
+    try:
+        dados = r.json()
+    except ValueError:
+        dados = {"ok": False, "erro": f"HTTP {r.status_code}: {r.text[:200]}"}
+    if r.status_code == 401:
+        dados["erro"] = "Token do serviço de envio recusado (ENVIO_TOKEN diferente do configurado no Netlify)."
+    return dados
+
+
 def testar_conexao(cfg: SMTPConfig) -> tuple[bool, str]:
+    if relay_configurado():
+        try:
+            d = _relay("GET")
+        except Exception as exc:  # noqa: BLE001
+            return False, f"Serviço de envio (Netlify) inacessível: {exc}"
+        if d.get("ok"):
+            return True, (f"Serviço de envio (Netlify) OK: login em {d.get('servidor')} "
+                          f"como {d.get('usuario')}.")
+        return False, f"Serviço de envio (Netlify) respondeu com erro: {d.get('erro')}"
     try:
         with _conectar(cfg) as srv:
             srv.noop()
@@ -202,7 +240,21 @@ def construir_mensagem(cfg: SMTPConfig, destinatario: str, assunto: str, html_co
 
 
 def enviar(cfg: SMTPConfig, msg: EmailMessage) -> None:
-    """Envia uma mensagem (abre e fecha a conexão — mais seguro em filas longas com jitter)."""
+    """Envia uma mensagem (abre e fecha a conexão — mais seguro em filas longas com jitter).
+
+    Com ENVIO_URL/ENVIO_TOKEN configurados, a mensagem pronta (MIME) vai para o serviço
+    do Netlify, que faz o envio pelo SMTP do dfi@; senão, conecta direto no SMTP.
+    """
+    if relay_configurado():
+        bruto = msg.as_bytes()
+        if len(bruto) > LIMITE_RELAY_BYTES:
+            raise RuntimeError(f"E-mail com {len(bruto) / 1e6:.1f} MB excede o limite de "
+                               f"{LIMITE_RELAY_BYTES / 1e6:.0f} MB do serviço de envio. Reduza o anexo.")
+        d = _relay("POST", {"to": str(msg["To"]), "raw_base64": base64.b64encode(bruto).decode()})
+        if not d.get("ok"):
+            raise RuntimeError(f"Serviço de envio: {d.get('erro')}")
+        logger.info("ENVIADO (Netlify) | para=%s | assunto=%s", msg["To"], msg["Subject"])
+        return
     with _conectar(cfg) as srv:
         srv.send_message(msg)
     logger.info("ENVIADO | para=%s | assunto=%s", msg["To"], msg["Subject"])
