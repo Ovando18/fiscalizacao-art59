@@ -14,11 +14,18 @@ def usuario_logado() -> dict | None:
 
 
 def _acesso_local() -> bool:
+    """True quando a página foi aberta no próprio servidor (http://localhost:8501).
+
+    O Streamlit devolve ip_address = None para acessos via localhost; por isso também
+    conferimos o endereço digitado no navegador (cabeçalho Host).
+    """
     try:
         ip = st.context.ip_address
+        host = (st.context.headers.get("Host") or "").split(":")[0].strip("[]").lower()
     except Exception:  # noqa: BLE001
-        ip = None
-    return ip in ("127.0.0.1", "::1")
+        return False
+    ip_local = ip in (None, "", "127.0.0.1", "::1", "::ffff:127.0.0.1")
+    return ip_local and host in ("localhost", "127.0.0.1", "::1")
 
 
 def _entrar(u: dict) -> None:
