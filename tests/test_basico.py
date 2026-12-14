@@ -120,3 +120,24 @@ def test_pretriagem_com_apis_simuladas(monkeypatch):
     assert db.obter_pretriagem("11222333000181")["cadastro"]["uf"] == "MS"
     assert "11222333000181" in db.cnpjs_com_pretriagem()
     assert not any(k.startswith("pretriagem:") for k in db.obter_todas_config())
+
+
+def test_login_usuarios():
+    from services import auth
+    db.init_db()
+    auth.criar_usuario("Admin.Teste", "Admin Teste", "admin", "senhaForte1", provisoria=False)
+    assert db.obter_usuario("admin.teste")["perfil"] == "admin"
+    assert "hash" in db.obter_usuario("admin.teste") and "senhaForte1" not in str(db.obter_usuario("admin.teste"))
+    u, erro = auth.autenticar("ADMIN.teste", "senhaForte1")
+    assert u and not erro
+    for _ in range(auth.MAX_FALHAS):
+        assert auth.autenticar("admin.teste", "errada")[0] is None
+    u, erro = auth.autenticar("admin.teste", "senhaForte1")
+    assert u is None and "tentativas" in erro          # bloqueado após 5 erros
+    assert auth.autenticar("ninguem", "x")[1] == "Usuário ou senha incorretos."
+    import pytest
+    with pytest.raises(ValueError):
+        auth.criar_usuario("admin.teste", "Outro", "operador", "abcdef12")
+    with pytest.raises(ValueError):
+        auth.criar_usuario("novo", "Novo", "operador", "curta")
+    assert not any(k.startswith("usuario:") for k in db.obter_todas_config())

@@ -141,6 +141,16 @@ Na primeira execução, o sistema faz duas coisas sozinho:
 
 Copie `.streamlit/secrets.toml.example` para `.streamlit/secrets.toml` (ou preencha o `.env`) e execute `streamlit run app.py`.
 
+## Login e usuários
+
+O sistema exige login. Os usuários ficam na tabela de configurações do banco (chaves `usuario:<login>`), sem alteração na estrutura, com senha guardada só como hash (PBKDF2-SHA256).
+
+- **Primeiro acesso:** enquanto não houver usuário, a tela pede para criar o **administrador**, o que só é permitido **no próprio computador servidor** (`http://localhost:8501`).
+- **Cadastrar a equipe:** menu **Usuários** (só administradores) → *Novo usuário*. O sistema gera uma senha provisória, mostrada uma única vez; a pessoa troca no primeiro acesso.
+- 5 tentativas erradas bloqueiam o usuário por 15 minutos. O administrador pode redefinir a senha, desativar ou excluir usuários.
+- O nome de quem está logado é usado na trilha de auditoria (antes era digitado na barra lateral).
+- Como o banco é o mesmo, o app do Streamlit Cloud passa a exigir os mesmos logins.
+
 ## Envio pelo Netlify (sem senha do SMTP no app)
 
 O servidor de e-mail (Unodata) não aceita conexões do Streamlit Cloud, mas aceita do Netlify. A pasta `netlify-envio/` tem uma função que recebe a mensagem pronta do app e entrega pelo SMTP do `dfi@`. A senha do SMTP fica só no Netlify.
@@ -171,7 +181,7 @@ O envio de e-mails só funciona de dentro da rede do Crea-MS (a Unodata não ace
 - liberação da porta **8501** no firewall do notebook para a rede interna;
 - que as atualizações automáticas não reiniciem o notebook em horário de envio (12h–18h).
 
-**Atenção:** o sistema não tem login próprio; qualquer pessoa da rede interna que souber o endereço consegue abrir. Não exponha a porta 8501 para a internet. Os envios ficam registrados com o nome do operador informado na barra lateral.
+Cada pessoa entra com o próprio login (veja *Login e usuários*). Não exponha a porta 8501 para a internet.
 
 **Uso:** a fila de disparo roda no navegador de quem clicou em *Iniciar*; essa aba precisa ficar aberta durante o envio. Combine que **só uma pessoa** dispara por vez.
 
@@ -193,6 +203,7 @@ fiscalizacao-art59/
 ├── services/
 │   ├── mailer.py               # SMTP Zimbra, MIME, janela, jitter, logs
 │   ├── osint_helper.py         # links/dorks de investigação
+│   ├── auth.py                 # login, hash de senhas e bloqueio por tentativas
 │   ├── pretriagem.py           # consulta automática a fontes oficiais (BrasilAPI, PNCP, CGU)
 │   ├── report_generator.py     # dossiê em PDF (fpdf2)
 │   ├── storage.py              # evidências: disco local ou Supabase Storage

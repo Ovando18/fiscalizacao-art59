@@ -268,7 +268,10 @@ def obter_config(chave: str) -> Any:
 def obter_todas_config() -> dict[str, Any]:
     cfg = dict(CONFIG_PADRAO)
     with sessao() as s:
-        for reg in s.scalars(select(Configuracao).where(~Configuracao.chave.startswith(_PREFIXO_PRETRIAGEM))):
+        q = select(Configuracao)
+        for prefixo in _PREFIXOS_INTERNOS:
+            q = q.where(~Configuracao.chave.startswith(prefixo))
+        for reg in s.scalars(q):
             cfg[reg.chave] = json.loads(reg.valor)
     return cfg
 
@@ -287,6 +290,8 @@ def salvar_config(valores: dict[str, Any]) -> None:
 # Pré-triagem automática (guardada na tabela de configurações, sem alterar o banco)
 # --------------------------------------------------------------------------- #
 _PREFIXO_PRETRIAGEM = "pretriagem:"
+_PREFIXO_USUARIO = "usuario:"
+_PREFIXOS_INTERNOS = (_PREFIXO_PRETRIAGEM, _PREFIXO_USUARIO)
 
 
 def obter_pretriagem(cnpj_limpo: str) -> dict | None:
@@ -304,6 +309,32 @@ def cnpjs_com_pretriagem() -> set[str]:
         chaves = s.scalars(select(Configuracao.chave).where(
             Configuracao.chave.startswith(_PREFIXO_PRETRIAGEM)))
         return {c[len(_PREFIXO_PRETRIAGEM):] for c in chaves}
+
+
+# --------------------------------------------------------------------------- #
+# Usuários do sistema (também na tabela de configurações)
+# --------------------------------------------------------------------------- #
+def listar_usuarios() -> list[dict]:
+    with sessao() as s:
+        regs = s.scalars(select(Configuracao).where(Configuracao.chave.startswith(_PREFIXO_USUARIO)))
+        return sorted((json.loads(r.valor) for r in regs), key=lambda u: u.get("nome", "").lower())
+
+
+def obter_usuario(login: str) -> dict | None:
+    with sessao() as s:
+        reg = s.get(Configuracao, _PREFIXO_USUARIO + login.strip().lower())
+        return json.loads(reg.valor) if reg else None
+
+
+def salvar_usuario(usuario: dict) -> None:
+    salvar_config({_PREFIXO_USUARIO + usuario["login"].strip().lower(): usuario})
+
+
+def excluir_usuario(login: str) -> None:
+    with sessao() as s:
+        reg = s.get(Configuracao, _PREFIXO_USUARIO + login.strip().lower())
+        if reg:
+            s.delete(reg)
 
 
 # --------------------------------------------------------------------------- #
