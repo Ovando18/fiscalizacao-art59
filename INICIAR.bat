@@ -11,18 +11,15 @@ if errorlevel 1 (
     exit /b 1
 )
 
-if not exist ".venv\Scripts\python.exe" (
-    echo Primeira execucao: criando ambiente...
-    rem Prefere Python 3.13/3.12 (versoes estaveis com o Streamlit no Windows)
-    set "PYV="
-    py -3.13 -c "1" >nul 2>nul && set "PYV=-3.13"
-    if not defined PYV py -3.12 -c "1" >nul 2>nul && set "PYV=-3.12"
-    if not defined PYV (
-        echo AVISO: Python 3.13 ou 3.12 nao encontrado. Usando a versao padrao.
-        echo Recomendado instalar o Python 3.13: https://www.python.org/downloads/
-    )
-    py %PYV% -m venv .venv || goto erro
-)
+if exist ".venv\Scripts\python.exe" goto venv_ok
+echo Primeira execucao: criando ambiente...
+rem Prefere Python 3.13/3.12 (versoes estaveis com o Streamlit no Windows)
+set "PYV="
+py -3.13 -c "1" >nul 2>nul && set "PYV=-3.13"
+if not defined PYV py -3.12 -c "1" >nul 2>nul && set "PYV=-3.12"
+if not defined PYV echo AVISO: Python 3.13/3.12 nao encontrado; usando a versao padrao. Recomendado: Python 3.13.
+py %PYV% -m venv .venv || goto erro
+:venv_ok
 
 rem Instala/completa as dependencias se faltar algum pacote (ex.: instalacao interrompida)
 ".venv\Scripts\python.exe" -c "import streamlit, pandas, sqlalchemy, dotenv, psycopg2, fpdf, openpyxl, requests" >nul 2>nul
